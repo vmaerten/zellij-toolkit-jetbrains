@@ -1,0 +1,103 @@
+<templateSet group="ZellijKdl">
+
+    <template name="zellij-config" value="// zellij&#10;default_shell &quot;$SHELL$&quot;&#10;default_layout &quot;$LAYOUT$&quot;&#10;default_mode &quot;$MODE$&quot;&#10;theme &quot;$THEME$&quot;&#10;simplified_ui $SIMPLIFIED$&#10;pane_frames $PANE_FRAMES$&#10;mouse_mode $MOUSE$&#10;&#10;keybinds {&#10;    $END$&#10;}&#10;&#10;themes {&#10;}&#10;"
+             description="Full Zellij configuration template"
+             toReformat="false" toShortenFQNames="false">
+        <variable name="SHELL" expression="" defaultValue="&quot;/bin/bash&quot;" alwaysStopAt="true"/>
+        <variable name="LAYOUT" expression="" defaultValue="&quot;default&quot;" alwaysStopAt="true"/>
+        <variable name="MODE" expression="" defaultValue="&quot;normal&quot;" alwaysStopAt="true"/>
+        <variable name="THEME" expression="" defaultValue="&quot;default&quot;" alwaysStopAt="true"/>
+        <variable name="SIMPLIFIED" expression="" defaultValue="false" alwaysStopAt="true"/>
+        <variable name="PANE_FRAMES" expression="" defaultValue="true" alwaysStopAt="true"/>
+        <variable name="MOUSE" expression="" defaultValue="true" alwaysStopAt="true"/>
+        <context><option name="ZELLIJ_KDL" value="true"/></context>
+    </template>
+
+    <template name="zellij-theme" value="$NAME$ {&#10;    fg &quot;$FG$&quot;&#10;    bg &quot;$BG$&quot;&#10;    black &quot;$BLACK$&quot;&#10;    red &quot;$RED$&quot;&#10;    green &quot;$GREEN$&quot;&#10;    yellow &quot;$YELLOW$&quot;&#10;    blue &quot;$BLUE$&quot;&#10;    magenta &quot;$MAGENTA$&quot;&#10;    cyan &quot;$CYAN$&quot;&#10;    white &quot;$WHITE$&quot;&#10;    orange &quot;$ORANGE$&quot;&#10;}&#10;"
+             description="Zellij color theme"
+             toReformat="false" toShortenFQNames="false">
+        <variable name="NAME" expression="" defaultValue="&quot;my-theme&quot;" alwaysStopAt="true"/>
+        <variable name="FG" expression="" defaultValue="&quot;#FFFFFF&quot;" alwaysStopAt="true"/>
+        <variable name="BG" expression="" defaultValue="&quot;#000000&quot;" alwaysStopAt="true"/>
+        <variable name="BLACK" expression="" defaultValue="&quot;#000000&quot;" alwaysStopAt="true"/>
+        <variable name="RED" expression="" defaultValue="&quot;#FF0000&quot;" alwaysStopAt="true"/>
+        <variable name="GREEN" expression="" defaultValue="&quot;#00FF00&quot;" alwaysStopAt="true"/>
+        <variable name="YELLOW" expression="" defaultValue="&quot;#FFFF00&quot;" alwaysStopAt="true"/>
+        <variable name="BLUE" expression="" defaultValue="&quot;#0000FF&quot;" alwaysStopAt="true"/>
+        <variable name="MAGENTA" expression="" defaultValue="&quot;#FF00FF&quot;" alwaysStopAt="true"/>
+        <variable name="CYAN" expression="" defaultValue="&quot;#00FFFF&quot;" alwaysStopAt="true"/>
+        <variable name="WHITE" expression="" defaultValue="&quot;#FFFFFF&quot;" alwaysStopAt="true"/>
+        <variable name="ORANGE" expression="" defaultValue="&quot;#FFA500&quot;" alwaysStopAt="true"/>
+        <context><option name="ZELLIJ_KDL" value="true"/></context>
+    </template>
+
+    <template name="zellij-keybind" value="$MODE$ {&#10;    bind &quot;$KEY$&quot; { $ACTION$; }&#10;}&#10;"
+             description="Zellij keybinding block"
+             toReformat="false" toShortenFQNames="false">
+        <variable name="MODE" expression="" defaultValue="&quot;normal&quot;" alwaysStopAt="true"/>
+        <variable name="KEY" expression="" defaultValue="&quot;Ctrl a&quot;" alwaysStopAt="true"/>
+        <variable name="ACTION" expression="" defaultValue="&quot;SwitchToMode \&quot;normal\&quot;&quot;" alwaysStopAt="true"/>
+        <context><option name="ZELLIJ_KDL" value="true"/></context>
+    </template>
+
+    <template name="zellij-layout" value="layout {&#10;    pane split_direction=&quot;vertical&quot; {&#10;        pane plugin location=&quot;zellij:tab-bar&quot;&#10;        pane {&#10;            $END$&#10;        }&#10;        pane plugin location=&quot;zellij:status-bar&quot;&#10;    }&#10;}&#10;"
+             description="Basic Zellij layout"
+             toReformat="false" toShortenFQNames="false">
+        <context><option name="ZELLIJ_KDL" value="true"/></context>
+    </template>
+
+    <template name="zellij-layout-split" value="layout {&#10;    pane split_direction=&quot;$DIRECTION$&quot; {&#10;        pane&#10;        pane&#10;    }&#10;}&#10;"
+             description="Split pane layout"
+             toReformat="false" toShortenFQNames="false">
+        <variable name="DIRECTION" expression="" defaultValue="&quot;vertical&quot;" alwaysStopAt="true"/>
+        <context><option name="ZELLIJ_KDL" value="true"/></context>
+    </template>
+
+    <template name="zellij-layout-tabs" value="layout {&#10;    tab name=&quot;$TAB1$&quot; {&#10;        pane&#10;    }&#10;    tab name=&quot;$TAB2$&quot; {&#10;        pane&#10;    }&#10;}&#10;"
+             description="Multi-tab layout"
+             toReformat="false" toShortenFQNames="false">
+        <variable name="TAB1" expression="" defaultValue="&quot;main&quot;" alwaysStopAt="true"/>
+        <variable name="TAB2" expression="" defaultValue="&quot;secondary&quot;" alwaysStopAt="true"/>
+        <context><option name="ZELLIJ_KDL" value="true"/></context>
+    </template>
+
+    <template name="zellij-plugin" value="plugin location=&quot;$LOCATION$&quot;&#10;"
+             description="Zellij plugin configuration"
+             toReformat="false" toShortenFQNames="false">
+        <variable name="LOCATION" expression="" defaultValue="&quot;zellij:tab-bar&quot;" alwaysStopAt="true"/>
+        <context><option name="ZELLIJ_KDL" value="true"/></context>
+    </template>
+
+    <template name="zellij-shared-binds" value="shared {&#10;    bind &quot;$KEY$&quot; { $ACTION$; }&#10;}&#10;"
+             description="Shared keybindings across modes"
+             toReformat="false" toShortenFQNames="false">
+        <variable name="KEY" expression="" defaultValue="&quot;Alt q&quot;" alwaysStopAt="true"/>
+        <variable name="ACTION" expression="" defaultValue="&quot;Quit&quot;" alwaysStopAt="true"/>
+        <context><option name="ZELLIJ_KDL" value="true"/></context>
+    </template>
+
+    <template name="bind" value="bind &quot;$KEY$&quot; { $ACTION$; }&#10;"
+             description="Single keybinding"
+             toReformat="false" toShortenFQNames="false">
+        <variable name="KEY" expression="" defaultValue="&quot;Ctrl a&quot;" alwaysStopAt="true"/>
+        <variable name="ACTION" expression="" defaultValue="&quot;NewPane&quot;" alwaysStopAt="true"/>
+        <context><option name="ZELLIJ_KDL" value="true"/></context>
+    </template>
+
+    <template name="pane-command" value="pane command=&quot;$COMMAND$&quot; cwd=&quot;$CWD$&quot; {&#10;    args &quot;$ARGS$&quot;&#10;}&#10;"
+             description="Pane with command"
+             toReformat="false" toShortenFQNames="false">
+        <variable name="COMMAND" expression="" defaultValue="&quot;bash&quot;" alwaysStopAt="true"/>
+        <variable name="CWD" expression="" defaultValue="&quot;/tmp&quot;" alwaysStopAt="true"/>
+        <variable name="ARGS" expression="" defaultValue="&quot;-c&quot;" alwaysStopAt="true"/>
+        <context><option name="ZELLIJ_KDL" value="true"/></context>
+    </template>
+
+    <template name="zellij-swap-tiled" value="swap_tiled_layout name=&quot;$NAME$&quot; {&#10;    tab {&#10;        pane stacked=true {&#10;            pane&#10;            pane&#10;        }&#10;    }&#10;}&#10;"
+             description="Swap tiled layout with stacked panes"
+             toReformat="false" toShortenFQNames="false">
+        <variable name="NAME" expression="" defaultValue="&quot;stacked&quot;" alwaysStopAt="true"/>
+        <context><option name="ZELLIJ_KDL" value="true"/></context>
+    </template>
+
+</templateSet>

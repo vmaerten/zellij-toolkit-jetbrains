@@ -1,0 +1,90 @@
+<idea-plugin>
+    <id>com.github.vmaerten.zellijtoolkit</id>
+    <name>Zellij Toolkit</name>
+    <vendor email="maerten.valentin@gmail.com"
+            url="https://github.com/vmaerten">Valentin Maerten</vendor>
+    <description><![CDATA[
+        Comprehensive editing support for Zellij terminal multiplexer configuration files (KDL format).
+        <br/><br/>
+        Features:
+        <ul>
+            <li>Auto-detection of Zellij configuration files</li>
+            <li>Syntax highlighting for KDL format</li>
+            <li>Context-aware code completion</li>
+            <li>Hover documentation with links to official docs</li>
+            <li>Real-time validation and error reporting</li>
+            <li>Color decorators with color picker for theme definitions</li>
+            <li>Live templates for common patterns</li>
+        </ul>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- Language & FileType -->
+        <fileType
+            name="ZellijKdl"
+            language="ZellijKdl"
+            implementationClass="com.github.vmaerten.zellijtoolkit.language.ZellijKdlFileType"
+            fieldName="INSTANCE"
+            extensions="kdl"/>
+        <fileTypeDetector
+            implementation="com.github.vmaerten.zellijtoolkit.language.ZellijKdlFileDetector"/>
+
+        <!-- Parser & Highlighting -->
+        <lang.parserDefinition
+            language="ZellijKdl"
+            implementationClass="com.github.vmaerten.zellijtoolkit.language.parser.ZellijKdlParserDefinition"/>
+        <lang.syntaxHighlighterFactory
+            language="ZellijKdl"
+            implementationClass="com.github.vmaerten.zellijtoolkit.language.highlighting.ZellijKdlSyntaxHighlighterFactory"/>
+
+        <!-- Completion -->
+        <completion.contributor
+            language="ZellijKdl"
+            implementationClass="com.github.vmaerten.zellijtoolkit.completion.ZellijKdlCompletionContributor"/>
+
+        <!-- Documentation -->
+        <lang.documentationProvider
+            language="ZellijKdl"
+            implementationClass="com.github.vmaerten.zellijtoolkit.documentation.ZellijKdlDocumentationProvider"/>
+
+        <!-- Validation -->
+        <annotator
+            language="ZellijKdl"
+            implementationClass="com.github.vmaerten.zellijtoolkit.validation.ZellijKdlAnnotator"/>
+
+        <!-- Color -->
+        <colorProvider
+            implementation="com.github.vmaerten.zellijtoolkit.colors.ZellijKdlColorProvider"/>
+
+        <!-- Live Templates -->
+        <defaultLiveTemplates>/liveTemplates/ZellijKdl</defaultLiveTemplates>
+        <liveTemplateContext
+            contextId="ZELLIJ_KDL"
+            implementation="com.github.vmaerten.zellijtoolkit.language.ZellijKdlLiveTemplateContext"/>
+
+        <!-- Settings -->
+        <applicationConfigurable
+            parentId="tools"
+            instance="com.github.vmaerten.zellijtoolkit.settings.ZellijConfigurable"
+            id="com.github.vmaerten.zellijtoolkit.settings.ZellijConfigurable"
+            displayName="Zellij Toolkit"/>
+        <applicationService
+            serviceImplementation="com.github.vmaerten.zellijtoolkit.settings.ZellijSettings"/>
+    </extensions>
+
+    <actions>
+        <group id="ZellijToolkit.Menu" text="Zellij" popup="true">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <action id="ZellijToolkit.SetAsConfig"
+                    class="com.github.vmaerten.zellijtoolkit.actions.SetAsZellijConfigAction"
+                    text="Set as Zellij Config"
+                    description="Designate this file as a Zellij configuration file"/>
+            <action id="ZellijToolkit.OpenDocs"
+                    class="com.github.vmaerten.zellijtoolkit.actions.OpenZellijDocsAction"
+                    text="Open Zellij Documentation"
+                    description="Open the official Zellij documentation in browser"/>
+        </group>
+    </actions>
+</idea-plugin>
