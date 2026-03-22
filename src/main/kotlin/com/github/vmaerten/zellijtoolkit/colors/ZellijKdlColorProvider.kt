@@ -8,7 +8,9 @@ import java.awt.Color
 
 class ZellijKdlColorProvider : ElementColorProvider {
 
-    private val hexPattern = Regex("#[0-9a-fA-F]{6}")
+    companion object {
+        private val HEX_PATTERN = Regex("#[0-9a-fA-F]{6}")
+    }
 
     override fun getColorFrom(element: PsiElement): Color? {
         if (element.language != ZellijKdlLanguage) return null
@@ -17,7 +19,7 @@ class ZellijKdlColorProvider : ElementColorProvider {
         val text = element.text ?: return null
 
         // Look for hex color in the element text
-        val match = hexPattern.find(text) ?: return null
+        val match = HEX_PATTERN.find(text) ?: return null
         val hex = match.value.substring(1) // remove #
 
         return try {
@@ -35,7 +37,7 @@ class ZellijKdlColorProvider : ElementColorProvider {
         val text = element.text ?: return
         val newHex = String.format("#%02X%02X%02X", color.red, color.green, color.blue)
 
-        val match = hexPattern.find(text) ?: return
+        val match = HEX_PATTERN.find(text) ?: return
         val newText = text.replaceRange(match.range, newHex)
 
         val document = element.containingFile?.viewProvider?.document ?: return

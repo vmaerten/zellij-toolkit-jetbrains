@@ -142,10 +142,6 @@ object ZellijActions {
         ZellijAction("SearchInput", "Input search term", listOf(
             ActionParam("index", "number")
         )),
-        ZellijAction("TogglePaneFrames", "Toggle pane frames visibility"),
-        ZellijAction("MoveFocusOrTab", "Move focus to pane or tab", listOf(
-            ActionParam("direction", "enum", listOf("Left", "Right"))
-        )),
     )
 
     val BY_NAME: Map<String, ZellijAction> = ALL.associateBy { it.name }

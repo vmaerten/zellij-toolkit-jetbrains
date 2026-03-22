@@ -1,6 +1,7 @@
 package com.github.vmaerten.zellijtoolkit.completion
 
 import com.github.vmaerten.zellijtoolkit.data.*
+import com.github.vmaerten.zellijtoolkit.kdl.KdlContextCache
 import com.github.vmaerten.zellijtoolkit.kdl.KdlContextParser
 import com.github.vmaerten.zellijtoolkit.language.ZellijKdlLanguage
 import com.intellij.codeInsight.completion.*
@@ -27,10 +28,9 @@ class ZellijKdlCompletionContributor : CompletionContributor() {
         ) {
             val editor = parameters.editor
             val document = editor.document
-            val text = document.text
             val offset = parameters.offset
-
-            val context = KdlContextParser.getContext(text, offset)
+            val fileContext = KdlContextCache.get(document)
+            val context = fileContext.getContextAtOffset(offset)
 
             // Don't complete inside strings or comments
             if (context.inString || context.inComment) return

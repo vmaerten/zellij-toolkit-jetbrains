@@ -2,195 +2,146 @@ package com.github.vmaerten.zellijtoolkit.kdl
 
 /**
  * Heuristic KDL context parser using brace-counting.
- * Determines the structural context at a given cursor offset
- * (e.g., ["keybinds", "normal", "bind"]) without building a full AST.
+ * Single-pass architecture: parses the entire file once and caches
+ * line-level contexts for O(1) lookup by any consumer.
  */
 object KdlContextParser {
 
+    private val IDENTIFIER_RE = Regex("[a-zA-Z_][a-zA-Z0-9_-]*")
+
     data class KdlContext(
-        /** Ancestor node names from root to current depth, e.g. ["keybinds", "normal", "bind"] */
         val path: List<String>,
-        /** Current nesting depth (0 = top level) */
         val depth: Int,
-        /** Whether the cursor is inside a string literal */
         val inString: Boolean,
-        /** Whether the cursor is inside a comment */
         val inComment: Boolean,
-        /** Whether the cursor is inside a bind action context */
         val inBindActionBlock: Boolean,
-        /** Partial word before cursor (for prefix matching in completion) */
         val wordAtCursor: String,
-        /** Whether cursor is after '=' on the current line (in attribute value position) */
         val inAttributeValue: Boolean,
-        /** The attribute name if inAttributeValue is true */
         val attributeName: String?,
-        /** The immediate parent node name */
         val parentNode: String?,
-        /** Whether the cursor is at the beginning of a line (only whitespace before) */
         val isLineStart: Boolean,
-        /** The current line text (up to cursor) */
         val currentLineText: String
     ) {
-        fun isInsideBlock(vararg names: String): Boolean {
-            for (name in names) {
-                if (name in path) return true
-            }
-            return false
-        }
+        fun isInsideBlock(vararg names: String): Boolean =
+            names.any { it in path }
 
         fun lastPathSegment(): String? = path.lastOrNull()
     }
 
-    fun getContext(text: String, offset: Int): KdlContext {
-        val safeOffset = offset.coerceIn(0, text.length)
-        val textBefore = text.substring(0, safeOffset)
-        val lines = textBefore.split('\n')
+    /** Pre-parsed file context with per-line data for O(1) offset lookup. */
+    class KdlFileContext(
+        private val lineContexts: List<LineContext>,
+        private val lineOffsets: IntArray,
+        private val text: String
+    ) {
+        fun getContextAtOffset(offset: Int): KdlContext {
+            val safeOffset = offset.coerceIn(0, text.length)
+            val lineIndex = findLineIndex(safeOffset)
+            val lc = lineContexts.getOrElse(lineIndex) { lineContexts.lastOrNull() ?: EMPTY_LINE_CONTEXT }
 
-        // Check if we're in a string or comment at cursor position
-        val (inString, inComment) = checkStringCommentState(textBefore)
-        if (inString || inComment) {
+            if (lc.inString || lc.inComment) {
+                return KdlContext(
+                    path = lc.path, depth = lc.depth,
+                    inString = lc.inString, inComment = lc.inComment,
+                    inBindActionBlock = false, wordAtCursor = "",
+                    inAttributeValue = false, attributeName = null,
+                    parentNode = lc.path.lastOrNull(), isLineStart = false,
+                    currentLineText = getLineText(lineIndex)
+                )
+            }
+
+            val currentLine = text.substring(lineOffsets[lineIndex], safeOffset)
+            val wordAtCursor = extractWordAtCursor(currentLine)
+            val isLineStart = currentLine.trimStart().isEmpty()
+            val (inAttrValue, attrName) = checkAttributeValue(currentLine)
+
             return KdlContext(
-                path = emptyList(), depth = 0,
-                inString = inString, inComment = inComment,
-                inBindActionBlock = false, wordAtCursor = "",
-                inAttributeValue = false, attributeName = null,
-                parentNode = null, isLineStart = false,
-                currentLineText = lines.lastOrNull() ?: ""
+                path = lc.path,
+                depth = lc.depth,
+                inString = false,
+                inComment = false,
+                inBindActionBlock = lc.inBindActionBlock,
+                wordAtCursor = wordAtCursor,
+                inAttributeValue = inAttrValue,
+                attributeName = attrName,
+                parentNode = lc.path.lastOrNull(),
+                isLineStart = isLineStart,
+                currentLineText = currentLine
             )
         }
 
-        // Build the path by counting braces
-        val path = buildPath(textBefore)
-        val depth = path.size
-
-        // Analyze the current line
-        val currentLine = lines.lastOrNull() ?: ""
-        val trimmedLine = currentLine.trimStart()
-        val isLineStart = trimmedLine.isEmpty() || !trimmedLine.contains('=')
-
-        // Extract word at cursor
-        val wordAtCursor = extractWordAtCursor(currentLine)
-
-        // Check if we're in attribute value position
-        val (inAttrValue, attrName) = checkAttributeValue(currentLine)
-
-        // Detect bind action block
-        val inBindActionBlock = detectBindActionBlock(path, currentLine)
-
-        val parentNode = path.lastOrNull()
-
-        return KdlContext(
-            path = path,
-            depth = depth,
-            inString = false,
-            inComment = false,
-            inBindActionBlock = inBindActionBlock,
-            wordAtCursor = wordAtCursor,
-            inAttributeValue = inAttrValue,
-            attributeName = attrName,
-            parentNode = parentNode,
-            isLineStart = isLineStart,
-            currentLineText = currentLine
-        )
-    }
-
-    private fun buildPath(text: String): List<String> {
-        val path = mutableListOf<String>()
-        val stripped = stripStringsAndComments(text)
-        val lines = stripped.split('\n')
-
-        for (line in lines) {
-            val trimmed = line.trim()
-            if (trimmed.isEmpty()) continue
-
-            // Count opening and closing braces on this line
-            val opens = trimmed.count { it == '{' }
-            val closes = trimmed.count { it == '}' }
-
-            // If line has opening brace, extract the identifier before it
-            if (opens > 0) {
-                val beforeBrace = trimmed.substringBefore('{').trim()
-                val nodeName = extractNodeName(beforeBrace)
-                if (nodeName.isNotEmpty()) {
-                    // Handle multiple opens on same line (rare but possible)
-                    repeat(opens) { i ->
-                        if (i == 0 && nodeName.isNotEmpty()) {
-                            path.add(nodeName)
-                        } else {
-                            path.add("")
-                        }
-                    }
-                } else {
-                    repeat(opens) { path.add("") }
-                }
+        private fun findLineIndex(offset: Int): Int {
+            var lo = 0
+            var hi = lineOffsets.size - 1
+            while (lo < hi) {
+                val mid = (lo + hi + 1) / 2
+                if (lineOffsets[mid] <= offset) lo = mid else hi = mid - 1
             }
-
-            // Pop for closing braces
-            repeat(closes) {
-                if (path.isNotEmpty()) path.removeAt(path.size - 1)
-            }
+            return lo
         }
 
-        return path
-    }
-
-    private fun extractNodeName(text: String): String {
-        // Remove any trailing arguments/properties, get the first identifier
-        val parts = text.split(Regex("[\\s=]+"))
-        val name = parts.firstOrNull()?.trim() ?: return ""
-        // Validate it looks like an identifier
-        return if (name.matches(Regex("[a-zA-Z_][a-zA-Z0-9_-]*"))) name else ""
-    }
-
-    private fun extractWordAtCursor(currentLine: String): String {
-        val sb = StringBuilder()
-        for (i in currentLine.length - 1 downTo 0) {
-            val c = currentLine[i]
-            if (c.isLetterOrDigit() || c == '_' || c == '-') {
-                sb.insert(0, c)
-            } else {
-                break
-            }
+        private fun getLineText(lineIndex: Int): String {
+            val start = lineOffsets[lineIndex]
+            val end = if (lineIndex + 1 < lineOffsets.size) lineOffsets[lineIndex + 1] - 1 else text.length
+            return text.substring(start, end.coerceAtMost(text.length))
         }
-        return sb.toString()
     }
 
-    private fun checkAttributeValue(currentLine: String): Pair<Boolean, String?> {
-        val eqIndex = currentLine.lastIndexOf('=')
-        if (eqIndex < 0) return Pair(false, null)
+    data class LineContext(
+        val path: List<String>,
+        val depth: Int,
+        val inString: Boolean,
+        val inComment: Boolean,
+        val inBindActionBlock: Boolean
+    )
 
-        val beforeEq = currentLine.substring(0, eqIndex).trimEnd()
-        val attrName = beforeEq.split(Regex("\\s+")).lastOrNull()?.trim()
-        return Pair(true, attrName)
-    }
+    private val EMPTY_LINE_CONTEXT = LineContext(emptyList(), 0, false, false, false)
 
-    private fun detectBindActionBlock(path: List<String>, currentLine: String): Boolean {
-        // We're in a bind action block if:
-        // 1. Path contains "bind" (typically keybinds -> mode -> bind)
-        // 2. Or current line starts with a known action pattern inside a keybind context
-        if (path.any { it == "bind" || it == "unbind" }) return true
+    /**
+     * Parse the entire file in a SINGLE PASS.
+     * Tracks string/comment state, brace depth, and path simultaneously.
+     * Records context at the start of each line.
+     */
+    fun parseFile(text: String): KdlFileContext {
+        val lineContexts = mutableListOf<LineContext>()
+        val lineOffsets = mutableListOf<Int>()
+        val path = ArrayDeque<String>()
 
-        // Check if we're inside a keybinds block and the current line looks like an action
-        if (path.any { it == "keybinds" }) {
-            val trimmed = currentLine.trimStart()
-            // If the line starts with a capital letter (action convention), it's likely an action
-            if (trimmed.isNotEmpty() && trimmed[0].isUpperCase()) return true
-        }
-
-        return false
-    }
-
-    private fun checkStringCommentState(text: String): Pair<Boolean, Boolean> {
         var inString = false
         var inLineComment = false
         var inBlockComment = false
         var i = 0
 
+        // State for current line's node name extraction
+        var lineStart = 0
+        var currentLineNodeName: String? = null
+        var lineHasContent = false
+
+        // Record context for the first line
+        lineOffsets.add(0)
+        lineContexts.add(makeLineContext(path, inString, inBlockComment))
+
         while (i < text.length) {
             val c = text[i]
 
+            if (c == '\n') {
+                // Process the completed line: apply brace changes
+                val lineText = text.substring(lineStart, i)
+                processLineForPath(lineText, path, inString, inBlockComment)
+
+                inLineComment = false
+                i++
+                lineStart = i
+                lineHasContent = false
+                currentLineNodeName = null
+
+                // Record context at start of new line
+                lineOffsets.add(i)
+                lineContexts.add(makeLineContext(path, inString, inBlockComment))
+                continue
+            }
+
             if (inLineComment) {
-                if (c == '\n') inLineComment = false
                 i++
                 continue
             }
@@ -199,22 +150,25 @@ object KdlContextParser {
                 if (c == '*' && i + 1 < text.length && text[i + 1] == '/') {
                     inBlockComment = false
                     i += 2
-                    continue
+                } else {
+                    i++
                 }
-                i++
                 continue
             }
 
             if (inString) {
-                if (c == '\\') {
+                if (c == '\\' && i + 1 < text.length) {
                     i += 2
-                    continue
+                } else if (c == '"') {
+                    inString = false
+                    i++
+                } else {
+                    i++
                 }
-                if (c == '"') inString = false
-                i++
                 continue
             }
 
+            // Normal state
             when {
                 c == '/' && i + 1 < text.length && text[i + 1] == '/' -> {
                     inLineComment = true
@@ -232,81 +186,111 @@ object KdlContextParser {
             }
         }
 
-        return Pair(inString, inBlockComment)
+        // Process the last line (no trailing newline)
+        if (lineStart < text.length) {
+            val lineText = text.substring(lineStart, text.length)
+            processLineForPath(lineText, path, inString, inBlockComment)
+        }
+
+        return KdlFileContext(lineContexts, lineOffsets.toIntArray(), text)
     }
 
-    private fun stripStringsAndComments(text: String): String {
-        val result = StringBuilder(text.length)
-        var i = 0
-        var inString = false
-        var inLineComment = false
-        var inBlockComment = false
+    /**
+     * Process a single line for brace-based path tracking.
+     * Operates on text that may still contain strings/comments inline,
+     * so we do a quick inline strip.
+     */
+    private fun processLineForPath(line: String, path: ArrayDeque<String>, inString: Boolean, inBlockComment: Boolean) {
+        if (inString || inBlockComment) return
 
-        while (i < text.length) {
-            val c = text[i]
+        val stripped = quickStripLine(line)
+        val trimmed = stripped.trim()
+        if (trimmed.isEmpty()) return
 
-            if (inLineComment) {
-                if (c == '\n') {
-                    inLineComment = false
-                    result.append(c)
-                } else {
-                    result.append(' ')
-                }
-                i++
-                continue
-            }
+        val opens = trimmed.count { it == '{' }
+        val closes = trimmed.count { it == '}' }
 
-            if (inBlockComment) {
-                if (c == '*' && i + 1 < text.length && text[i + 1] == '/') {
-                    inBlockComment = false
-                    result.append("  ")
-                    i += 2
-                    continue
-                }
-                result.append(if (c == '\n') '\n' else ' ')
-                i++
-                continue
-            }
-
-            if (inString) {
-                if (c == '\\' && i + 1 < text.length) {
-                    result.append("  ")
-                    i += 2
-                    continue
-                }
-                if (c == '"') {
-                    inString = false
-                    result.append(' ')
-                } else {
-                    result.append(' ')
-                }
-                i++
-                continue
-            }
-
-            when {
-                c == '/' && i + 1 < text.length && text[i + 1] == '/' -> {
-                    inLineComment = true
-                    result.append("  ")
-                    i += 2
-                }
-                c == '/' && i + 1 < text.length && text[i + 1] == '*' -> {
-                    inBlockComment = true
-                    result.append("  ")
-                    i += 2
-                }
-                c == '"' -> {
-                    inString = true
-                    result.append(' ')
-                    i++
-                }
-                else -> {
-                    result.append(c)
-                    i++
-                }
+        if (opens > 0) {
+            val beforeBrace = trimmed.substringBefore('{').trim()
+            val nodeName = extractNodeName(beforeBrace)
+            repeat(opens) { idx ->
+                if (idx == 0 && nodeName.isNotEmpty()) path.addLast(nodeName) else path.addLast("")
             }
         }
 
-        return result.toString()
+        repeat(closes) {
+            if (path.isNotEmpty()) path.removeLast()
+        }
+    }
+
+    /** Quick single-line strip of strings and comments (no allocation if no strings/comments). */
+    private fun quickStripLine(line: String): String {
+        if (!line.contains('"') && !line.contains('/')) return line
+
+        val sb = StringBuilder(line.length)
+        var i = 0
+        var inStr = false
+        while (i < line.length) {
+            val c = line[i]
+            if (inStr) {
+                if (c == '\\' && i + 1 < line.length) { sb.append("  "); i += 2; continue }
+                if (c == '"') { inStr = false; sb.append(' ') } else sb.append(' ')
+                i++
+            } else {
+                when {
+                    c == '"' -> { inStr = true; sb.append(' '); i++ }
+                    c == '/' && i + 1 < line.length && line[i + 1] == '/' -> {
+                        // Rest of line is comment
+                        repeat(line.length - i) { sb.append(' ') }
+                        i = line.length
+                    }
+                    else -> { sb.append(c); i++ }
+                }
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun makeLineContext(path: ArrayDeque<String>, inString: Boolean, inComment: Boolean): LineContext {
+        val pathList = path.toList()
+        val inBind = pathList.any { it == "bind" || it == "unbind" } ||
+            (pathList.any { it == "keybinds" })
+        return LineContext(
+            path = pathList,
+            depth = pathList.size,
+            inString = inString,
+            inComment = inComment,
+            inBindActionBlock = pathList.any { it == "bind" || it == "unbind" }
+        )
+    }
+
+    private fun extractNodeName(text: String): String {
+        if (text.isEmpty()) return ""
+        val end = text.indexOfFirst { it.isWhitespace() || it == '=' }.let { if (it < 0) text.length else it }
+        val name = text.substring(0, end)
+        return if (name.matches(IDENTIFIER_RE)) name else ""
+    }
+
+    private fun extractWordAtCursor(currentLine: String): String {
+        var start = currentLine.length
+        for (i in currentLine.length - 1 downTo 0) {
+            val c = currentLine[i]
+            if (c.isLetterOrDigit() || c == '_' || c == '-') start = i else break
+        }
+        return if (start < currentLine.length) currentLine.substring(start) else ""
+    }
+
+    private fun checkAttributeValue(currentLine: String): Pair<Boolean, String?> {
+        val eqIndex = currentLine.lastIndexOf('=')
+        if (eqIndex < 0) return Pair(false, null)
+        val beforeEq = currentLine.substring(0, eqIndex).trimEnd()
+        val lastSpace = beforeEq.lastIndexOf(' ')
+        val attrName = if (lastSpace >= 0) beforeEq.substring(lastSpace + 1) else beforeEq
+        return Pair(true, attrName.ifEmpty { null })
+    }
+
+    // Legacy API: still works but prefer parseFile() + cache for hot paths
+    fun getContext(text: String, offset: Int): KdlContext {
+        return parseFile(text).getContextAtOffset(offset)
     }
 }

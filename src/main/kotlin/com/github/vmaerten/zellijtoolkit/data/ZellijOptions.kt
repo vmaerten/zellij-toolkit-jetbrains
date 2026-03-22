@@ -31,7 +31,7 @@ object ZellijOptions {
         ZellijOption("mirror_session", "boolean", "false", "Mirror the session to all connected clients", docUrl = "$BASE#mirror_session"),
         ZellijOption("layout_dir", "path", null, "Directory to search for layout files", docUrl = "$BASE#layout_dir"),
         ZellijOption("theme_dir", "path", null, "Directory to search for theme files", docUrl = "$BASE#theme_dir"),
-        ZellijOption("env", "map", null, "Environment variables to set for panes", docUrl = "$BASE#env"),
+        // env is in TOP_LEVEL_BLOCKS (it's a block, not a scalar option)
         ZellijOption("auto_layout", "boolean", "true", "Automatically apply layouts to new tabs", docUrl = "$BASE#auto_layout"),
         ZellijOption("styled_underlines", "boolean", "true", "Enable styled/colored underlines", docUrl = "$BASE#styled_underlines"),
         ZellijOption("session_name", "string", null, "Name for this session", docUrl = "$BASE#session_name"),

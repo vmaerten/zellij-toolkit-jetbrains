@@ -34,4 +34,5 @@ object ZellijModes {
 
     val NAMES: Set<String> = ALL.map { it.name }.toSet()
     val ALL_BLOCK_NAMES: Set<String> = ALL_KEYBIND_BLOCKS.map { it.name }.toSet()
+    val BY_NAME: Map<String, ZellijMode> = ALL_KEYBIND_BLOCKS.associateBy { it.name }
 }

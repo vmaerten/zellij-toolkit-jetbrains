@@ -1,12 +1,13 @@
 package com.github.vmaerten.zellijtoolkit.documentation
 
 import com.github.vmaerten.zellijtoolkit.data.*
+import com.github.vmaerten.zellijtoolkit.kdl.KdlContextCache
 import com.github.vmaerten.zellijtoolkit.kdl.KdlContextParser
 import com.github.vmaerten.zellijtoolkit.language.ZellijKdlLanguage
 import com.github.vmaerten.zellijtoolkit.language.lexer.ZellijKdlTokenTypes
 import com.intellij.lang.documentation.AbstractDocumentationProvider
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiManager
+
 
 class ZellijKdlDocumentationProvider : AbstractDocumentationProvider() {
 
@@ -38,9 +39,8 @@ class ZellijKdlDocumentationProvider : AbstractDocumentationProvider() {
         if (word.isEmpty() || word.startsWith("//") || word.startsWith("\"")) return null
 
         val document = target.containingFile?.viewProvider?.document ?: return null
-        val text = document.text
-        val offset = target.textOffset
-        val context = KdlContextParser.getContext(text, offset + word.length)
+        val fileContext = KdlContextCache.get(document)
+        val context = fileContext.getContextAtOffset(target.textOffset + word.length)
 
         if (context.inString || context.inComment) return null
 
@@ -62,7 +62,7 @@ class ZellijKdlDocumentationProvider : AbstractDocumentationProvider() {
         ZellijOptions.BY_NAME[word]?.let { return "${it.name} (${it.type}) — ${it.description}" }
         if (word in ZellijOptions.TOP_LEVEL_BLOCKS) return "$word — configuration block"
         ZellijActions.BY_NAME[word]?.let { return "${it.name} — ${it.description}" }
-        ZellijModes.ALL_KEYBIND_BLOCKS.find { it.name == word }?.let { return "${it.name} — ${it.description}" }
+        ZellijModes.BY_NAME[word]?.let { return "${it.name} — ${it.description}" }
         ZellijLayoutElements.BY_NAME[word]?.let { return "${it.name} — ${it.description}" }
         ZellijBuiltinPlugins.BY_NAME[word]?.let { return "${it.name} (${it.location}) — ${it.description}" }
         if (word == "bind") return "bind — Bind a key combination to actions"
@@ -121,7 +121,7 @@ class ZellijKdlDocumentationProvider : AbstractDocumentationProvider() {
         }
 
         // 4. Modes
-        ZellijModes.ALL_KEYBIND_BLOCKS.find { it.name == word }?.let { mode ->
+        ZellijModes.BY_NAME[word]?.let { mode ->
             return buildHtml {
                 h3(mode.name)
                 p("<b>Type:</b> keybind mode")
